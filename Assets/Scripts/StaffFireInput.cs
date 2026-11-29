@@ -8,6 +8,7 @@ public class StaffFireInput : NetworkBehaviour
     public StaffManager weaponManager;
     public Transform firePoint; // position and direction from which the projectile is fired (set up in staff prefabs)
     public Camera playerCamera;
+    private CameraRecoil cameraRecoil;
 
     [Header("Projectile Prediction")]
     public GameObject predictedProjectilePrefab;
@@ -17,8 +18,14 @@ public class StaffFireInput : NetworkBehaviour
     private Dictionary<ulong, GameObject> predictedProjectiles = new Dictionary<ulong, GameObject>();
     private HashSet<ulong> confirmedShots = new HashSet<ulong>();
 
+
     public override void OnNetworkSpawn()
     {
+        if (!IsOwner)
+            return;
+
+        cameraRecoil = GetComponentInChildren<CameraRecoil>();
+
         if (weaponManager != null)
         {
             weaponManager.onStaffEquipped += HandleStaffEquipped; // listen for whenever the player equips a staff to update the projectile's firing position
@@ -133,6 +140,8 @@ public class StaffFireInput : NetworkBehaviour
             StartCoroutine(PredictionTimeout(shotId));
             StartCoroutine(PredictionLifetime(shotId));
         }
+        cameraRecoil?.AddRecoil(); // apply recoil to player's calera
+
         // send a request to the server to create the projectile prefab
         FireStaffServerRpc(firePoint.position, shootDirection, shotId);
     }
