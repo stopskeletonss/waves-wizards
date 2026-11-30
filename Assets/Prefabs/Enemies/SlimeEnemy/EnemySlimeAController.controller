@@ -35,8 +35,7 @@ AnimatorState:
   m_Transitions:
   - {fileID: 9146435881736345380}
   - {fileID: 3923375897700134180}
-  m_StateMachineBehaviours:
-  - {fileID: -5389869692605764495}
+  m_StateMachineBehaviours: []
   m_Position: {x: 50, y: 50, z: 0}
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
@@ -45,7 +44,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 82de6affac049464b9c5d3e9c46c8c62, type: 2}
+  m_Motion: {fileID: 7400000, guid: 588ca08537ceb0143a3e0d01d4d4e713, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -84,7 +83,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 0}
+  m_Motion: {fileID: 7400000, guid: 1f5d69ab2f9c570468629d95ccc92e9b, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -110,7 +109,7 @@ AnimatorStateMachine:
     m_Position: {x: 410, y: 180, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 2810636413376130932}
-    m_Position: {x: 445, y: 245, z: 0}
+    m_Position: {x: 350, y: 290, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions: []
   m_EntryTransitions: []
@@ -127,7 +126,7 @@ AnimatorController:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: EnemyTestAController 2
+  m_Name: EnemySlimeAController
   serializedVersion: 5
   m_AnimatorParameters:
   - m_Name: Alive
@@ -187,7 +186,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: EnemyAttackSentinel
+  m_Name: EnemyAttackSlime
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions: []
