@@ -1,72 +1,95 @@
-using System.Security.Cryptography;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.UIElements;
 
-//Not sure if this is neededbut we "probably" won't need multiple status' on a player game object
+// only allow one PlayerStatus component per GameObject
 [DisallowMultipleComponent]
 
 public class PlayerStatus : NetworkBehaviour
 {
-    [SerializeField] private float currentHP;
-    [SerializeField] private float maxHP;
-    //probably other values (ammo, buffs, debuffs)
-    private bool isAlive;
-    private FirstPersonController FPC;
-    private bool invulnerable = false;
-    //private Label healthUI;
+    [Header("Health")]
+    [SerializeField] public float maxHP = 100f;
+
+    public NetworkVariable<float> CurrentHP =
+        new NetworkVariable<float>(
+            100f, 
+            NetworkVariableReadPermission.Everyone, 
+            NetworkVariableWritePermission.Server
+        );
+
+    [Header("Character")]
+    public NetworkVariable<CharacterType> Character =
+        new NetworkVariable<CharacterType>(
+            CharacterType.Unassigned,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
-        isAlive = true;
-        currentHP = maxHP;
-        FPC = GetComponent<FirstPersonController>();
-       // var uiRef = GetComponent<UIDocument>().rootVisualElement;
-       // healthUI =  uiRef.Q<Label>("HPAmount");
+
+        if (IsServer)
+        {
+            CurrentHP.Value = maxHP; // initialize health to max
+        }
+
+        // server's character manager assigns a character to this client
+        if (IsServer && CharacterAssignmentManager.Instance != null)
+        {
+            CharacterAssignmentManager.Instance.AssignCharacter(OwnerClientId);
+        }
+
+        // event listeners for character assignment and health changes
+        Character.OnValueChanged += OnCharacterChanged;
+        CurrentHP.OnValueChanged += OnHealthChanged;
+
+        // debugging
+        Debug.Log("Player spawned.\nCharacter: " + Character.Value + "\nHealth: " + CurrentHP.Value);
     }
 
-    // Update is called once per frame
-    void Update()
+
+    public override void OnNetworkDespawn()
     {
-        
-        if (Input.GetKey(KeyCode.LeftControl))
-        {
-            if (Input.GetKeyUp(KeyCode.I))
-            {
-                bool state = invulnerable;
-                invulnerable = !state;
-            }
-        }
-        
+        // remove revent listeners if the player object is removed (player disconnected)
+        Character.OnValueChanged -= OnCharacterChanged;
+        CurrentHP.OnValueChanged -= OnHealthChanged;
+
+        base.OnNetworkDespawn();
+
     }
 
 
-
-    public void takeDamage(float damageAmount)
+    public void TakeDamage(float damageAmount)
     {
-        
-        if(!invulnerable)
-        {
-        //Debug.Log("Applying Damage!");
-        //applies damage from currentHP
-        currentHP -= damageAmount;
-        //healthUI.text = currentHP.ToString();
-        //Debug.Log("HP: " + currentHP);
-        
-            aliveCheck();
-        }
+        ApplyDamageServerRpc(damageAmount);
     }
 
-    void aliveCheck()
+    [ServerRpc(RequireOwnership = false)] // allows other objects (enemies to request damage to this player's object)
+    private void ApplyDamageServerRpc(float damageAmount)
     {
-        if(currentHP <= 0)
-        {
-            isAlive = false;
-        }
-        if(isAlive == false)
-        {
-            FPC.changeSpeed(0);
-            FPC.enabled = false;
-        }
+        // apply damage and prevent health from dropping below 0
+        CurrentHP.Value = Mathf.Max(0f, CurrentHP.Value - damageAmount);
+
+        // debugging
+        Debug.Log(Character.Value + " took " + damageAmount + " damage. HP: " + CurrentHP.Value);
+    }
+
+
+    // called when the client's character assignment changes
+    // TODO: switch player's 3D model and UI
+    private void OnCharacterChanged(CharacterType prevCharacter, CharacterType newCharacter)
+    {
+        // debugging
+        Debug.Log("Character changed from " + prevCharacter + " to " + newCharacter);
+    }
+
+    
+    // called when the client's health changes
+    // TODO: change health bar colour and character portrait to reflect health state
+    private void OnHealthChanged(float prevHP, float newHP)
+    {
+        // debugging
+        Debug.Log(Character.Value + " health changed from " + prevHP + " to " + newHP);
     }
 }
