@@ -11,6 +11,7 @@ public class FirstPersonController : NetworkBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform playerCamera;
+    [SerializeField] private Transform cameraPitch;
     [SerializeField] private AudioListener audioListener;
 
     [Header("Movement")]
@@ -276,8 +277,8 @@ public class FirstPersonController : NetworkBehaviour
     {
         rb.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
 
-        if (playerCamera != null)
-            playerCamera.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        if (cameraPitch != null)
+            cameraPitch.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
 
 
