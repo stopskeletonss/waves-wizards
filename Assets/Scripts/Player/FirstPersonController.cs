@@ -237,12 +237,13 @@ public class FirstPersonController : NetworkBehaviour
     //This checks if the player is touching the ground, and allows them to jump if able.
     private void DoGroundCheck()
     {
-        float radius = Mathf.Max(0.01f, capsule.radius * 0.95f);
+        float radius = capsule.bounds.extents.x * 0.9f;
 
-        float bottomY = transform.position.y + radius + 0.02f;
-        Vector3 origin = new Vector3(transform.position.x, bottomY, transform.position.z);
-
-        float castDistance = Mathf.Max(groundCheckDistance, 0.05f);
+        Vector3 origin = new Vector3(
+            capsule.bounds.center.x,
+            capsule.bounds.min.y + radius + 0.02f,
+            capsule.bounds.center.z
+        );
 
         //Spherecast is a more reliable way to detect if a player is grounded. Raycasts may miss if the player is on the edge of something, or if it started in the ground already. This is more reliable for netcode essentially.
         if (Physics.SphereCast(
@@ -250,7 +251,7 @@ public class FirstPersonController : NetworkBehaviour
                 radius,
                 Vector3.down,
                 out RaycastHit hit,
-                castDistance,
+                0.08f,
                 groundMask,
                 QueryTriggerInteraction.Ignore))
         {
