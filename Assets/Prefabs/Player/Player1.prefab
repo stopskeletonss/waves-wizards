@@ -3092,7 +3092,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 998088517
+  GlobalObjectIdHash: 68615997
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -3169,16 +3169,16 @@ MonoBehaviour:
   audioListener: {fileID: 4315543066962592374}
   mouseSensitivity: 2
   maxLookAngle: 65
-  moveSpeed: 5
-  sprintSpeed: 8
+  moveSpeed: 9
+  sprintSpeed: 14
   acceleration: 25
   deceleration: 25
-  bobFrequency: 12
-  bobAmplitude: 0.05
+  bobFrequency: 14
+  bobAmplitude: 0.04
   sprintBobMultiplier: 1.25
   bobReturnSpeed: 10
-  jumpVelocity: 6
-  gravity: -5
+  jumpVelocity: 8
+  gravity: -6
   groundCheckDistance: 1.05
   groundMask:
     serializedVersion: 2
