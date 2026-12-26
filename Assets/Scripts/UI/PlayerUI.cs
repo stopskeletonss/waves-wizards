@@ -17,6 +17,7 @@ public class PlayerUI : MonoBehaviour
     public Slider hexHealthBar;
     public PlayerIcon hexIcon;
     public Sprite hexFull, hexMed, hexLow;
+    public Sprite hexCrosshair;
 
 
     [Header("Cyrus")]
@@ -24,6 +25,7 @@ public class PlayerUI : MonoBehaviour
     public Slider cyrusHealthBar;
     public PlayerIcon cyrusIcon;
     public Sprite cyrusFull, cyrusMed, cyrusLow;
+    public Sprite cyrusCrosshair;
 
 
     [Header("Snickerdoodle")]
@@ -31,6 +33,7 @@ public class PlayerUI : MonoBehaviour
     public Slider snickerdoodleHealthBar;
     public PlayerIcon snickerdoodleIcon;
     public Sprite snickerdoodleFull, snickerdoodleMed, snickerdoodleLow;
+    public Sprite snickerdoodleCrosshair;
 
 
     [Header("Orion")]
@@ -38,6 +41,7 @@ public class PlayerUI : MonoBehaviour
     public Slider orionHealthBar;
     public PlayerIcon orionIcon;
     public Sprite orionFull, orionMed, orionLow;
+    public Sprite orionCrosshair;
 
 
     [Header("Health Bar Colours")]
@@ -57,6 +61,12 @@ public class PlayerUI : MonoBehaviour
     public Sprite poisonIcon;
     public Sprite lightIcon;
     public Sprite darkIcon;
+
+
+    [Header("Crosshair")]
+    public Image activeCrosshair;
+    [Range(0f, 1f)]
+    public float crosshairOpacity = 0.5f;
 
 
     private float refreshTimer = 0f;
@@ -127,6 +137,9 @@ public class PlayerUI : MonoBehaviour
 
         // display the icon matching the local player's selected character
         SetActivePlayerIcon(localPlayer.Character.Value);
+
+        // display the crosshair matching the local player's selected character
+        SetActivePlayerCrosshair(localPlayer.Character.Value);
 
         // update the bottom-left health bars
         // the local player is excluded from their own team list because
@@ -420,5 +433,38 @@ public class PlayerUI : MonoBehaviour
 
         staffIcon.sprite = staff.staffIcon;
         staffIcon.enabled = true;
+    }
+
+
+    // sets the crosshair based on the active player's character
+    private void SetActivePlayerCrosshair(CharacterType character)
+    {
+        Sprite crosshair = null;
+
+        switch (character)
+        {
+            case CharacterType.Hex:
+                crosshair = hexCrosshair;
+                break;
+
+            case CharacterType.Cyrus:
+                crosshair = cyrusCrosshair;
+                break;
+
+            case CharacterType.Snickerdoodle:
+                crosshair = snickerdoodleCrosshair;
+                break;
+
+            case CharacterType.Orion:
+                crosshair = orionCrosshair;
+                break;
+        }
+        activeCrosshair.sprite = crosshair;
+        activeCrosshair.enabled = true;
+
+        // set crosshair opacity
+        Color crosshairColor = activeCrosshair.color;
+        crosshairColor.a = crosshairOpacity;
+        activeCrosshair.color = crosshairColor;
     }
 }
