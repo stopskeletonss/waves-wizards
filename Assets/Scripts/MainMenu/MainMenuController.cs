@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using Unity.Netcode;
 
 public class MainMenuController : MonoBehaviour
 {
@@ -44,6 +45,9 @@ public class MainMenuController : MonoBehaviour
     [Header("Book Animation")]
     public Animator bookAnimator;
 
+    [Header("Networking")]
+    [SerializeField] private NetworkStartButtons networkStartButtons;
+
     private Transform currentTarget;
     private bool inSubMenu;
 
@@ -74,6 +78,11 @@ public class MainMenuController : MonoBehaviour
         {
             parentCanvas = menuParent.GetComponentInParent<Canvas>();
             SetMenuPosition(offScreenPoint);
+        }
+
+        if (NetworkManager.Singleton != null)
+        {
+            networkStartButtons = NetworkManager.Singleton.GetComponent<NetworkStartButtons>();
         }
 
         DisableAllSubmenus();
@@ -241,13 +250,7 @@ public class MainMenuController : MonoBehaviour
 
     public void HostGame()
     {
-        if (bookAnimator != null)
-        {
-            bookAnimator.ResetTrigger("Closing");
-            bookAnimator.Play("Opening", 0, 0f);
-        }
-        changingPage.GetComponent<Renderer>().material = defaultMaterial;
-        pagesDeep = 1;
+        networkStartButtons.StartHostWithRelay();
     }
 
     public void JoinGame()

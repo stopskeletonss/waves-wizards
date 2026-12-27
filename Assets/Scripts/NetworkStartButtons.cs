@@ -1,4 +1,4 @@
-
+using UnityEngine.SceneManagement;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -13,19 +13,21 @@ using Unity.Networking.Transport.Relay;
 public class NetworkStartButtons : MonoBehaviour
 {
     [SerializeField] private int maxJoiningPlayers = 3;
+    [SerializeField] private string lobbySceneName = "NetworkTest";
     private UnityTransport transport;
     private string joinCode = "";
     private string enteredJoinCode = "";
-    private string status = "Not connected";
     private bool isConnecting = false;
 
 
     private void Awake()
     {
-        if (NetworkManager.Singleton == null) // make sure the network manager exists
+        transport = GetComponent<UnityTransport>();
+
+        if (transport == null)
             return;
 
-        transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        DontDestroyOnLoad(gameObject);
     }
 
     private void Update()
@@ -36,21 +38,12 @@ public class NetworkStartButtons : MonoBehaviour
             GUI.GetNameOfFocusedControl() != "JoinCodeInput")
         {
             GUIUtility.systemCopyBuffer = joinCode;
-            status = "Join code copied to clipboard!";
         }
     }
 
     private void OnGUI()
     {
-        // display the current connection status
-        GUI.Label(new Rect(10, 10, 400, 25),
-            "Status: " + status);
-
         GUI.enabled = !isConnecting && NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening;
-
-        // create a Relay session and start the host
-        if (GUI.Button(new Rect(10, 40, 180, 40), "Start Host"))
-            StartHostWithRelay();
 
         // indicator to enter the join code provided by the host
         GUI.Label(new Rect(10, 95, 180, 25), "Enter Join Code:");
@@ -77,18 +70,22 @@ public class NetworkStartButtons : MonoBehaviour
 
 
     // called when the Start Host button is pressed
-    private async void StartHostWithRelay()
+    public async void StartHostWithRelay()
     {
-        if (isConnecting || transport == null)
+        if (isConnecting)
+            return;
+
+        if (transport == null)
+            return;
+
+        if (NetworkManager.Singleton == null)
             return;
 
         isConnecting = true;
-        status = "Initializing services...";
 
         try
         {
             await InitializeServices();
-            status = "Creating Relay allocation...";
 
             // allocate slots for remote players
             Allocation allocation = await RelayService.Instance.CreateAllocationAsync(maxJoiningPlayers);
@@ -102,11 +99,17 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartHost())
                 throw new Exception("Failed to start host.");
 
-            status = "Hosting game";
+            Debug.Log("Host successfully started!");
+
+            var sceneStatus = NetworkManager.Singleton.SceneManager.LoadScene(
+                lobbySceneName,
+                LoadSceneMode.Single
+            );
+
+            Debug.Log("Scene loading status: " + sceneStatus);
         }
         catch (Exception e)
         {
-            status = "Host failed: " + e.Message;
             Debug.LogException(e);
         }
         finally
@@ -117,7 +120,7 @@ public class NetworkStartButtons : MonoBehaviour
 
 
     // called when the Join Game button is pressed
-    private async void JoinGameWithRelay()
+    public async void JoinGameWithRelay()
     {
         if (isConnecting || transport == null)
             return;
@@ -125,10 +128,7 @@ public class NetworkStartButtons : MonoBehaviour
         string code = enteredJoinCode.Trim(); // get rid of any spaces after the code
 
         if (string.IsNullOrWhiteSpace(code))
-        {
-            status = "Please enter a join code.";
             return;
-        }
 
         isConnecting = true;
 
@@ -145,11 +145,9 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartClient())
                 throw new Exception("Failed to start client.");
 
-            status = "Connecting to host...";
         }
         catch (Exception e)
         {
-            status = "Join failed: " + e.Message;
             Debug.LogException(e);
         }
         finally
@@ -159,7 +157,7 @@ public class NetworkStartButtons : MonoBehaviour
     }
 
 
-    private async Task InitializeServices()
+    public async Task InitializeServices()
     {
         // initialize Unity Services once per application session
         if (UnityServices.State != ServicesInitializationState.Initialized)
