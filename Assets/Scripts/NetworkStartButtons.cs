@@ -13,7 +13,7 @@ using Unity.Networking.Transport.Relay;
 public class NetworkStartButtons : MonoBehaviour
 {
     [SerializeField] private int maxJoiningPlayers = 3;
-    [SerializeField] private string lobbySceneName = "NetworkTest";
+    [SerializeField] private string lobbySceneName = "Hub";
     private UnityTransport transport;
     private string joinCode = "";
     private string enteredJoinCode = "";
