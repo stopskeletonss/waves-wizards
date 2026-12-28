@@ -252,6 +252,8 @@ public class MainMenuController : MonoBehaviour
     public void HostGame()
     {
         networkStartButtons.StartHostWithRelay();
+        if (audioSource != null && submenuOpenSound != null)
+            audioSource.PlayOneShot(submenuOpenSound);
     }
 
     public void JoinGame()
@@ -264,6 +266,8 @@ public class MainMenuController : MonoBehaviour
         changingPage.GetComponent<Renderer>().material = joiningMaterial;
         joinCanvas.SetActive(true);
         pagesDeep = 1;
+        if (audioSource != null && submenuOpenSound != null)
+            audioSource.PlayOneShot(submenuOpenSound);
     }
 
     public void LocalGame()
@@ -275,6 +279,8 @@ public class MainMenuController : MonoBehaviour
         }
         changingPage.GetComponent<Renderer>().material = defaultMaterial;
         pagesDeep = 1;
+        if (audioSource != null && submenuOpenSound != null)
+            audioSource.PlayOneShot(submenuOpenSound);
     }
 
     public void ReturnToMainBook()
@@ -284,6 +290,8 @@ public class MainMenuController : MonoBehaviour
             bookAnimator.ResetTrigger("Opening");
             bookAnimator.SetTrigger("Closing");
         }
+        if (audioSource != null && backToMainSound != null)
+            audioSource.PlayOneShot(backToMainSound);
     }
 
     public void MapSelected()
