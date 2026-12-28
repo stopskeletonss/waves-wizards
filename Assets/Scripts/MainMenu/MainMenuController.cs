@@ -202,6 +202,28 @@ public class MainMenuController : MonoBehaviour
         menuParent.anchoredPosition = menuTargetPos;
     }
 
+    // coroutine to wait until the page opening animation is finished before activating the join canvas
+    IEnumerator JoinGameRoutine()
+    {
+        if (bookAnimator != null)
+        {
+            bookAnimator.ResetTrigger("Closing");
+            bookAnimator.Play("Opening", 0, 0f);
+
+            // wait until the Opening animation has started
+            yield return null;
+
+            // wait until the animation finishes
+            while (bookAnimator.GetCurrentAnimatorStateInfo(0).IsName("Opening") &&
+                   bookAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f)
+            {
+                yield return null;
+            }
+        }
+
+        joinCanvas.SetActive(true);
+    }
+
     // =========================
     // Button Functions
     // =========================
@@ -258,6 +280,8 @@ public class MainMenuController : MonoBehaviour
 
     public void JoinGame()
     {
+        StartCoroutine(JoinGameRoutine());
+
         if (bookAnimator != null)
         {
             bookAnimator.ResetTrigger("Closing");
@@ -266,6 +290,13 @@ public class MainMenuController : MonoBehaviour
         changingPage.GetComponent<Renderer>().material = joiningMaterial;
         joinCanvas.SetActive(true);
         pagesDeep = 1;
+        if (audioSource != null && submenuOpenSound != null)
+            audioSource.PlayOneShot(submenuOpenSound);
+    }
+
+    public void JoinRoom()
+    {
+        networkStartButtons.JoinGameWithRelay();
         if (audioSource != null && submenuOpenSound != null)
             audioSource.PlayOneShot(submenuOpenSound);
     }
@@ -292,6 +323,8 @@ public class MainMenuController : MonoBehaviour
         }
         if (audioSource != null && backToMainSound != null)
             audioSource.PlayOneShot(backToMainSound);
+
+        joinCanvas.SetActive(false);
     }
 
     public void MapSelected()
