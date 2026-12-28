@@ -11,11 +11,11 @@ GameObject:
   - component: {fileID: 1776164602812103349}
   - component: {fileID: 823471363218998748}
   - component: {fileID: 3372489235796247337}
-  - component: {fileID: 1948617482185165086}
   - component: {fileID: -1103011901216460801}
-  - component: {fileID: 8384425210456849978}
+  - component: {fileID: -7545115650186077953}
+  - component: {fileID: -6958483145650306178}
   m_Layer: 0
-  m_Name: Snowflake
+  m_Name: PSnowflake4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -95,27 +95,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!135 &1948617482185165086
-SphereCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1190583387234657133}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &-1103011901216460801
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -143,7 +122,7 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!114 &8384425210456849978
+--- !u!114 &-7545115650186077953
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -152,12 +131,29 @@ MonoBehaviour:
   m_GameObject: {fileID: 1190583387234657133}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 42fdafb37f6330e44b1c2e6116900098, type: 3}
+  m_Script: {fileID: 11500000, guid: e065afc967adb6342a019258b441b7a1, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
-  damage: 10
-  pointsOnHit: 10
-  pointsOnKill: 50
+  m_EditorClassIdentifier: Assembly-CSharp::StaffScale
+  startScale: 0.05
+  scaleDuration: 0.25
+--- !u!114 &-6958483145650306178
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1190583387234657133}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6378cc30ceffa7b4ebd77b1461ce5432, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectileSpinning
+  spinX: 0
+  spinY: 0
+  spinZ: 1
+  speedX: 180
+  speedY: 180
+  speedZ: 360
 --- !u!1 &4467874548376558510
 GameObject:
   m_ObjectHideFlags: 0
@@ -339,7 +335,11 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: f466e7228777b72479080e5b79a73b98, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 86cf5274c49cb9a4cbfaba57ef4bfeb3, type: 2}
+      objectReference: {fileID: 2100000, guid: 5cb3ba76d726ff042af350aaffb97a9f, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f466e7228777b72479080e5b79a73b98, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -7196802604745430461, guid: cfb806ad4828ae24abf92efb719382f7, type: 3}
     - target: {fileID: 919132149155446097, guid: f466e7228777b72479080e5b79a73b98, type: 3}
       propertyPath: m_Name
       value: SnowFlake1
