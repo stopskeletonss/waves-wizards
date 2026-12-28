@@ -102,7 +102,6 @@ public class MainMenuController : MonoBehaviour
         ApplySway();
         HandleMenuMovement();
         HandleEscape();
-        Debug.Log(pagesDeep);
     }
 
     void HandleMovement()
@@ -372,10 +371,6 @@ public class MainMenuController : MonoBehaviour
             {
                 lobbyCanvas.SetActive(false);
                 pagesDeep = 1;
-            }
-            else
-            {
-                Debug.Log("Where even are you bro");
             }
         }
     }

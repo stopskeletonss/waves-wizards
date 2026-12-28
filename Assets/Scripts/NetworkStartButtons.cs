@@ -15,10 +15,12 @@ public class NetworkStartButtons : MonoBehaviour
 {
     [SerializeField] private int maxJoiningPlayers = 3;
     [SerializeField] private string lobbySceneName = "Hub";
+    [SerializeField] private SceneLoader sceneLoader;
     private UnityTransport transport;
     private string joinCode = "";
     private string enteredJoinCode = "";
     private bool isConnecting = false;
+    private bool sceneEventsSubscribed;
 
     [Header("UI")]
     [SerializeField] private TMP_InputField roomCodeInput;
@@ -34,6 +36,65 @@ public class NetworkStartButtons : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
+
+    private void SubscribeToSceneEvents()
+    {
+        if (NetworkManager.Singleton == null)
+            return;
+
+        if (NetworkManager.Singleton.SceneManager == null)
+            return;
+
+        if (sceneEventsSubscribed)
+            return;
+
+        NetworkManager.Singleton.SceneManager.OnSceneEvent += OnSceneEvent; // listen for scene loading and completion events
+        NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnect; // listen for clients disconnecting
+
+        sceneEventsSubscribed = true;
+    }
+
+
+    private void OnDestroy()
+{
+    if (NetworkManager.Singleton == null)
+        return;
+
+    // unsubscribe from events to prevent callbacks on destroyed objects
+    if (sceneEventsSubscribed &&
+        NetworkManager.Singleton.SceneManager != null)
+    {
+        NetworkManager.Singleton.SceneManager.OnSceneEvent -= OnSceneEvent;
+        NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnect;
+    }
+}
+
+
+    private void OnSceneEvent(SceneEvent sceneEvent)
+    {
+        Debug.Log("Scene event received: " + sceneEvent.SceneEventType);
+
+        if (sceneEvent.SceneEventType == SceneEventType.LoadComplete &&
+            sceneEvent.ClientId == NetworkManager.Singleton.LocalClientId)
+        {
+            Debug.Log("Local scene loading complete!");
+            sceneLoader.HideLoadingScreen();
+        }
+    }
+
+
+    private void OnClientDisconnect(ulong clientId)
+    {
+        // check whether the disconnected client is this local player
+        if (NetworkManager.Singleton != null &&
+            clientId == NetworkManager.Singleton.LocalClientId)
+        {
+            // hide the loading screen if the connection fails
+            sceneLoader.HideLoadingScreen();
+        }
+    }
+
+
     private void Update()
     {
         // copy the join code when C is pressed, as long as a code exists
@@ -48,8 +109,6 @@ public class NetworkStartButtons : MonoBehaviour
     private void OnGUI()
     {
         GUI.enabled = !isConnecting && NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening;
-
-        GUI.enabled = true;
 
         // show the code that other players need to be able to join
         if (!string.IsNullOrEmpty(joinCode))
@@ -76,6 +135,7 @@ public class NetworkStartButtons : MonoBehaviour
             return;
 
         isConnecting = true;
+        sceneLoader.ShowLoadingScreen(); // display loading screen
 
         try
         {
@@ -93,6 +153,8 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartHost())
                 throw new Exception("Failed to start host.");
 
+            SubscribeToSceneEvents();
+
             Debug.Log("Host successfully started!");
 
             var sceneStatus = NetworkManager.Singleton.SceneManager.LoadScene(
@@ -105,6 +167,7 @@ public class NetworkStartButtons : MonoBehaviour
         catch (Exception e)
         {
             Debug.LogException(e);
+            sceneLoader.HideLoadingScreen();
         }
         finally
         {
@@ -125,6 +188,7 @@ public class NetworkStartButtons : MonoBehaviour
             return;
 
         isConnecting = true;
+        sceneLoader.ShowLoadingScreen(); // display loading screen
 
         try
         {
@@ -139,10 +203,13 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartClient())
                 throw new Exception("Failed to start client.");
 
+            SubscribeToSceneEvents();
+
         }
         catch (Exception e)
         {
             Debug.LogException(e);
+            sceneLoader.HideLoadingScreen();
         }
         finally
         {
