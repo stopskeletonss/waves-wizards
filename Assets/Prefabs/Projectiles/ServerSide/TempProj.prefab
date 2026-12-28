@@ -263,7 +263,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StaffScale
   startScale: 0.05
-  scaleDuration: 0.25
+  scaleDuration: 0.1
 --- !u!114 &-277311444070871546
 MonoBehaviour:
   m_ObjectHideFlags: 0
