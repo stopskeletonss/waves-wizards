@@ -18,6 +18,7 @@ public class StaffController : MonoBehaviour
 {
     [Header("Firing Settings")]
     public GameObject projectilePrefab;
+    public GameObject upgradedStaff;
     public Transform firePoint;                // The muzzle / spawn point on the staff
     public float fireForce = 20f;              // Speed applied along aim direction
     public float upwardForce = 0f;             // Optional additional upward component (relative to camera)
