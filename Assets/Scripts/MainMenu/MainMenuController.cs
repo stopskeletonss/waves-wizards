@@ -62,6 +62,7 @@ public class MainMenuController : MonoBehaviour
     public GameObject changingPage;
     public GameObject lobbyCanvas;
     public GameObject mainbookCanvas;
+    public GameObject joinCanvas;
     public int pagesDeep;
 
     void Start()
@@ -261,6 +262,7 @@ public class MainMenuController : MonoBehaviour
             bookAnimator.Play("Opening", 0, 0f);
         }
         changingPage.GetComponent<Renderer>().material = joiningMaterial;
+        joinCanvas.SetActive(true);
         pagesDeep = 1;
     }
 
@@ -322,6 +324,7 @@ public class MainMenuController : MonoBehaviour
             else if (pagesDeep == 1)
             {
                 ReturnToMainBook();
+                joinCanvas.SetActive(false);
                 pagesDeep = 0;
             }
             else if (pagesDeep == 2)

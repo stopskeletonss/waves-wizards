@@ -9,6 +9,7 @@ using Unity.Services.Authentication;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
 using Unity.Networking.Transport.Relay;
+using TMPro;
 
 public class NetworkStartButtons : MonoBehaviour
 {
@@ -18,6 +19,9 @@ public class NetworkStartButtons : MonoBehaviour
     private string joinCode = "";
     private string enteredJoinCode = "";
     private bool isConnecting = false;
+
+    [Header("UI")]
+    [SerializeField] private TMP_InputField roomCodeInput;
 
 
     private void Awake()
@@ -44,16 +48,6 @@ public class NetworkStartButtons : MonoBehaviour
     private void OnGUI()
     {
         GUI.enabled = !isConnecting && NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening;
-
-        // indicator to enter the join code provided by the host
-        GUI.Label(new Rect(10, 95, 180, 25), "Enter Join Code:");
-
-        GUI.SetNextControlName("JoinCodeInput");
-        enteredJoinCode = GUI.TextField(new Rect(10, 120, 180, 30), enteredJoinCode); // input field
-
-        // connect to the host using the inputted join code
-        if (GUI.Button(new Rect(10, 160, 180, 40), "Join Game"))
-            JoinGameWithRelay();
 
         GUI.enabled = true;
 
@@ -119,15 +113,15 @@ public class NetworkStartButtons : MonoBehaviour
     }
 
 
-    // called when the Join Game button is pressed
+    // called when the player tries to join an existing lobby
     public async void JoinGameWithRelay()
     {
         if (isConnecting || transport == null)
             return;
 
-        string code = enteredJoinCode.Trim(); // get rid of any spaces after the code
+        enteredJoinCode = roomCodeInput.text.Trim();
 
-        if (string.IsNullOrWhiteSpace(code))
+        if (string.IsNullOrWhiteSpace(enteredJoinCode))
             return;
 
         isConnecting = true;
@@ -137,7 +131,7 @@ public class NetworkStartButtons : MonoBehaviour
             await InitializeServices();
 
             // join the host's existing Relay allocation
-            JoinAllocation allocation = await RelayService.Instance.JoinAllocationAsync(code);
+            JoinAllocation allocation = await RelayService.Instance.JoinAllocationAsync(enteredJoinCode);
 
             // configure the client to connect through Relay
             transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, "dtls"));
