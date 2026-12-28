@@ -56,29 +56,25 @@ public class NetworkStartButtons : MonoBehaviour
 
 
     private void OnDestroy()
-{
-    if (NetworkManager.Singleton == null)
-        return;
-
-    // unsubscribe from events to prevent callbacks on destroyed objects
-    if (sceneEventsSubscribed &&
-        NetworkManager.Singleton.SceneManager != null)
     {
-        NetworkManager.Singleton.SceneManager.OnSceneEvent -= OnSceneEvent;
-        NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnect;
+        // unsubscribe from events to prevent callbacks on a destroyed object
+        if (NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.SceneManager.OnSceneEvent -= OnSceneEvent;
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnect;
+        }
     }
-}
 
 
     private void OnSceneEvent(SceneEvent sceneEvent)
     {
-        Debug.Log("Scene event received: " + sceneEvent.SceneEventType);
+        if (sceneEvent.SceneEventType == SceneEventType.Load)
+            sceneLoader.ShowLoadingScreen(); // display loading screen
 
-        if (sceneEvent.SceneEventType == SceneEventType.LoadComplete &&
+            if (sceneEvent.SceneEventType == SceneEventType.LoadComplete &&
             sceneEvent.ClientId == NetworkManager.Singleton.LocalClientId)
         {
-            Debug.Log("Local scene loading complete!");
-            sceneLoader.HideLoadingScreen();
+            sceneLoader.HideLoadingScreen(); // hide loading screen
         }
     }
 
