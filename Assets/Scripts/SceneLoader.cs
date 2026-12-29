@@ -48,6 +48,15 @@ public class SceneLoader : MonoBehaviour
 
     public void HideLoadingScreen()
     {
+        StartCoroutine(DelayedHideLoadingScreen());
+    }
+
+
+    private IEnumerator DelayedHideLoadingScreen()
+    {
+        // wait one additional second before hiding the loading screen
+        yield return new WaitForSeconds(1f);
+
         // stop both animations when loading is finished
         if (loadingAnimation != null)
             StopCoroutine(loadingAnimation);

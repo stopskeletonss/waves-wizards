@@ -450,4 +450,17 @@ public class FirstPersonController : NetworkBehaviour
             renderer.enabled = false; // hide the character model
         }
     }
+
+
+    // sets the spawn rotation for the player
+    public void SetSpawnRotation(Quaternion rotation)
+    {
+        yaw = rotation.eulerAngles.y;
+        pitch = 0f;
+
+        rb.MoveRotation(rotation);
+
+        if (cameraPitch != null)
+            cameraPitch.localRotation = Quaternion.identity;
+    }
 }

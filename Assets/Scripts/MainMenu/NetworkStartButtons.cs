@@ -131,7 +131,6 @@ public class NetworkStartButtons : MonoBehaviour
             return;
 
         isConnecting = true;
-        sceneLoader.ShowLoadingScreen(); // display loading screen
 
         try
         {
@@ -184,7 +183,6 @@ public class NetworkStartButtons : MonoBehaviour
             return;
 
         isConnecting = true;
-        sceneLoader.ShowLoadingScreen(); // display loading screen
 
         try
         {
