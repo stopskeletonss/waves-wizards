@@ -1,8 +1,8 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Unity.Netcode;
 
 public class SceneLoader : MonoBehaviour
 {
@@ -69,6 +69,17 @@ public class SceneLoader : MonoBehaviour
             progressBar.value = 1f;
 
         loadingScreen.SetActive(false);
+
+        // get the local player to enable their UI
+        NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+
+        if (localPlayer != null)
+        {
+            FirstPersonController controller = localPlayer.GetComponent<FirstPersonController>();
+
+            if (controller != null)
+                controller.EnablePlayerUI();
+        }
     }
 
 
