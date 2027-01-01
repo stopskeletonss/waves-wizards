@@ -505,7 +505,7 @@ public class FirstPersonController : NetworkBehaviour
         cutsceneActive = true;
 
         enabled = false; // disable normal player movement
-        
+
         // disable first-person camera
         if (PlayerCamera != null)
             PlayerCamera.enabled = false;
@@ -590,5 +590,13 @@ public class FirstPersonController : NetworkBehaviour
         networkWalking.Value = walking;
         networkSprinting.Value = sprinting;
         networkGrounded.Value = true;
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (IsOwner)
+        {
+            Debug.Log("Player collided with: " + collision.gameObject.name);
+        }
     }
 }

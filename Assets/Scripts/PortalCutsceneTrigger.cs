@@ -18,6 +18,9 @@ public class SceneTransitionTrigger : NetworkBehaviour
     [SerializeField] private Transform[] startPositions = new Transform[4];
     [SerializeField] private Transform[] targetPositions = new Transform[4];
 
+    [Header("Cube Collision")]
+    [SerializeField] private Collider cubeCollider;
+
     [Header("Movement")]
     [SerializeField] private float runSpeed = 8f;
     [SerializeField] private float walkSpeed = 4f;
@@ -80,6 +83,9 @@ public class SceneTransitionTrigger : NetworkBehaviour
         // get the local player
         NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
         FirstPersonController controller = localPlayer.GetComponent<FirstPersonController>();
+        CapsuleCollider playerCapsule = localPlayer.GetComponent<CapsuleCollider>();
+
+        Physics.IgnoreCollision(playerCapsule, cubeCollider, true); // ignore collision with the cube behind the portal
 
         controller.DisableForCutscene(); // disable controls/camera/UI for that player
 
@@ -156,6 +162,11 @@ public class SceneTransitionTrigger : NetworkBehaviour
         // walk the rest of the way into the portal
         controller.SetCutsceneAnim(true, false);
         yield return MoveCharacter(player, runEndPosition, targetPosition, walkSpeed);
+
+        // re-enable collision with cube behind portal
+        NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+        CapsuleCollider playerCapsule = localPlayer.GetComponent<CapsuleCollider>();
+        Physics.IgnoreCollision(playerCapsule, cubeCollider, false);
     }
 
 
