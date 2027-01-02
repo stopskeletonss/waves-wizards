@@ -1,5 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
+using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 
 //Command that stops Unity from accidentally assigning multiple controllers to the same Gameobject
 //Mostly for bug prevention but could save some headaches once we start to have multiple instances of players in game
@@ -11,7 +13,9 @@ public class FirstPersonController : NetworkBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform playerCamera;
+    [SerializeField] private Transform cameraPitch;
     [SerializeField] private AudioListener audioListener;
+    [SerializeField] private Transform characterModel;
 
     [Header("Movement")]
     [SerializeField] private float mouseSensitivity = 2f;
@@ -43,6 +47,11 @@ public class FirstPersonController : NetworkBehaviour
     [Header("Physics")]
     [SerializeField] private float maxSlopeAngle = 60f;
 
+    [Header("UI")]
+    [SerializeField] private Canvas playerCanvas;
+
+    private bool cutsceneActive;
+
     private Rigidbody rb;
     private CapsuleCollider capsule;
 
@@ -66,6 +75,7 @@ public class FirstPersonController : NetworkBehaviour
     private Vector3 cameraInitialLocalPosition;
 
     // networked animation states
+    [Header("Animation")]
     public Animator animator;
 
     private NetworkVariable<bool> networkWalking = new NetworkVariable<bool>(
@@ -139,6 +149,10 @@ public class FirstPersonController : NetworkBehaviour
         if (audioListener != null)
             audioListener.enabled = IsOwner;
 
+        // only display the UI belonging to the local player
+        if (playerCanvas != null)
+            playerCanvas.gameObject.SetActive(IsOwner);
+
         //Hide that cursor
         if (IsOwner)
         {
@@ -153,6 +167,8 @@ public class FirstPersonController : NetworkBehaviour
         networkSprinting.OnValueChanged += OnNetworkAnimationChanged;
         networkGrounded.OnValueChanged += OnNetworkAnimationChanged;
 
+        NetworkManager.Singleton.SceneManager.OnLoadEventCompleted += OnSceneLoadCompleted;
+
         // find the current character model's Animator
         RefreshAnimator();
         ApplyAnimatorParameters(networkWalking.Value, networkSprinting.Value, networkGrounded.Value);
@@ -165,6 +181,8 @@ public class FirstPersonController : NetworkBehaviour
         networkWalking.OnValueChanged -= OnNetworkAnimationChanged;
         networkSprinting.OnValueChanged -= OnNetworkAnimationChanged;
         networkGrounded.OnValueChanged -= OnNetworkAnimationChanged;
+
+        NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= OnSceneLoadCompleted;
 
         base.OnNetworkDespawn();
     }
@@ -236,12 +254,13 @@ public class FirstPersonController : NetworkBehaviour
     //This checks if the player is touching the ground, and allows them to jump if able.
     private void DoGroundCheck()
     {
-        float radius = Mathf.Max(0.01f, capsule.radius * 0.95f);
+        float radius = capsule.bounds.extents.x * 0.9f;
 
-        float bottomY = transform.position.y + radius + 0.02f;
-        Vector3 origin = new Vector3(transform.position.x, bottomY, transform.position.z);
-
-        float castDistance = Mathf.Max(groundCheckDistance, 0.05f);
+        Vector3 origin = new Vector3(
+            capsule.bounds.center.x,
+            capsule.bounds.min.y + radius + 0.02f,
+            capsule.bounds.center.z
+        );
 
         //Spherecast is a more reliable way to detect if a player is grounded. Raycasts may miss if the player is on the edge of something, or if it started in the ground already. This is more reliable for netcode essentially.
         if (Physics.SphereCast(
@@ -249,7 +268,7 @@ public class FirstPersonController : NetworkBehaviour
                 radius,
                 Vector3.down,
                 out RaycastHit hit,
-                castDistance,
+                0.08f,
                 groundMask,
                 QueryTriggerInteraction.Ignore))
         {
@@ -276,8 +295,8 @@ public class FirstPersonController : NetworkBehaviour
     {
         rb.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
 
-        if (playerCamera != null)
-            playerCamera.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        if (cameraPitch != null)
+            cameraPitch.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
 
 
@@ -377,6 +396,9 @@ public class FirstPersonController : NetworkBehaviour
     // updates the animator state for the local player
     private void UpdateAnimationState()
     {
+        if (cutsceneActive)
+            return;
+
         Vector3 v = rb.linearVelocity;
         float horizontalSpeed = new Vector2(v.x, v.z).magnitude;
         isMoving = horizontalSpeed > 0.1f && isGrounded;
@@ -434,18 +456,151 @@ public class FirstPersonController : NetworkBehaviour
 
 
     // hides the player's own local character model from only them
-    private void HideOwnModel()
+    public void HideOwnModel()
     {
         // only hide the model for the player who is this character
         if (!IsOwner)
             return;
 
         // find all renderers on the player
-        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
-
+        Renderer[] renderers = characterModel.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer renderer in renderers)
-        {
             renderer.enabled = false; // hide the character model
+    }
+
+
+    // show the player's character model during cutscenes
+    public void ShowOwnModel()
+    {
+        if (!IsOwner)
+            return;
+
+        // find all renderers on the player
+        Renderer[] renderers = characterModel.GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer renderer in renderers)
+            renderer.enabled = true; // show the character model
+    }
+
+
+    // sets the spawn rotation for the player
+    public void SetSpawnRotation(Quaternion rotation)
+    {
+        yaw = rotation.eulerAngles.y;
+        pitch = 0f;
+
+        rb.MoveRotation(rotation);
+
+        if (cameraPitch != null)
+            cameraPitch.localRotation = Quaternion.identity;
+    }
+
+
+
+    // -----------------------------------------------
+    // cutscene functions
+    // -----------------------------------------------
+
+    // disable controls/camera/UI for cutscenes
+    public void DisableForCutscene()
+    {
+        if (!IsOwner)
+            return;
+
+        cutsceneActive = true;
+
+        enabled = false; // disable normal player movement
+
+        // disable first-person camera
+        if (PlayerCamera != null)
+            PlayerCamera.enabled = false;
+
+        // disable UI
+        if (playerCanvas != null)
+        {
+            playerCanvas.gameObject.SetActive(false);
+            Debug.Log($"Disabling player canvas: {playerCanvas.name}");
         }
+
+        Debug.Log(
+            $"Canvas active immediately after disabling: " +
+            $"{playerCanvas.gameObject.activeInHierarchy}"
+        );
+
+        // disable audio listener
+        if (audioListener != null)
+            audioListener.enabled = false;
+
+        ShowOwnModel(); // show the character model
+    }
+
+
+    // enable controls/camera/UI after cutscenes
+    public void RestoreAfterCutscene()
+    {
+        if (!IsOwner)
+            return;
+
+        cutsceneActive = false;
+
+        enabled = true; // enable normal player movement
+
+        // enable first-person camera
+        if (PlayerCamera != null)
+            PlayerCamera.enabled = true;
+
+        // enable audio listener
+        if (audioListener != null)
+            audioListener.enabled = true;
+
+        HideOwnModel(); // show the character model
+
+        // hide cursor
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+
+    // waits to enable controls/camera/UI until after the scene loading has completed
+    private void OnSceneLoadCompleted(
+    string sceneName,
+    LoadSceneMode loadSceneMode,
+    List<ulong> clientsCompleted,
+    List<ulong> clientsTimedOut)
+    {
+        if (!IsOwner || !cutsceneActive)
+            return;
+
+        RestoreAfterCutscene();
+    }
+
+
+    // enables the player UI (use after loading screen is finished)
+    public void EnablePlayerUI()
+    {
+        if (!IsOwner) return;
+
+        if (playerCanvas != null)
+            playerCanvas.gameObject.SetActive(true);
+    }
+
+
+    // sets the player animation (walking vs. sprinting) for the cutscene
+    public void SetCutsceneAnim(bool walking, bool sprinting)
+    {
+        // only set the animation for this player/character
+        if (!IsOwner)
+            return;
+
+        ApplyAnimatorParameters(walking, sprinting, true);
+        SetCutsceneAnimServerRpc(walking, sprinting);
+    }
+
+    
+    [ServerRpc]
+    private void SetCutsceneAnimServerRpc(bool walking, bool sprinting)
+    {
+        networkWalking.Value = walking;
+        networkSprinting.Value = sprinting;
+        networkGrounded.Value = true;
     }
 }

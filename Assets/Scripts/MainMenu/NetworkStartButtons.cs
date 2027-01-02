@@ -1,4 +1,4 @@
-
+using UnityEngine.SceneManagement;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -9,24 +9,87 @@ using Unity.Services.Authentication;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
 using Unity.Networking.Transport.Relay;
+using TMPro;
 
 public class NetworkStartButtons : MonoBehaviour
 {
     [SerializeField] private int maxJoiningPlayers = 3;
+    [SerializeField] private string lobbySceneName = "Hub";
+    [SerializeField] private SceneLoader sceneLoader;
     private UnityTransport transport;
     private string joinCode = "";
     private string enteredJoinCode = "";
-    private string status = "Not connected";
     private bool isConnecting = false;
+    private bool sceneEventsSubscribed;
+
+    [Header("UI")]
+    [SerializeField] private TMP_InputField roomCodeInput;
 
 
     private void Awake()
     {
-        if (NetworkManager.Singleton == null) // make sure the network manager exists
+        transport = GetComponent<UnityTransport>();
+
+        if (transport == null)
             return;
 
-        transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        DontDestroyOnLoad(gameObject);
     }
+
+
+    private void SubscribeToSceneEvents()
+    {
+        if (NetworkManager.Singleton == null)
+            return;
+
+        if (NetworkManager.Singleton.SceneManager == null)
+            return;
+
+        if (sceneEventsSubscribed)
+            return;
+
+        NetworkManager.Singleton.SceneManager.OnSceneEvent += OnSceneEvent; // listen for scene loading and completion events
+        NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnect; // listen for clients disconnecting
+
+        sceneEventsSubscribed = true;
+    }
+
+
+    private void OnDestroy()
+    {
+        // unsubscribe from events to prevent callbacks on a destroyed object
+        if (NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.SceneManager.OnSceneEvent -= OnSceneEvent;
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnect;
+        }
+    }
+
+
+    private void OnSceneEvent(SceneEvent sceneEvent)
+    {
+        if (sceneEvent.SceneEventType == SceneEventType.Load)
+            sceneLoader.ShowLoadingScreen(); // display loading screen
+
+            if (sceneEvent.SceneEventType == SceneEventType.LoadComplete &&
+            sceneEvent.ClientId == NetworkManager.Singleton.LocalClientId)
+        {
+            sceneLoader.HideLoadingScreen(); // hide loading screen
+        }
+    }
+
+
+    private void OnClientDisconnect(ulong clientId)
+    {
+        // check whether the disconnected client is this local player
+        if (NetworkManager.Singleton != null &&
+            clientId == NetworkManager.Singleton.LocalClientId)
+        {
+            // hide the loading screen if the connection fails
+            sceneLoader.HideLoadingScreen();
+        }
+    }
+
 
     private void Update()
     {
@@ -36,33 +99,12 @@ public class NetworkStartButtons : MonoBehaviour
             GUI.GetNameOfFocusedControl() != "JoinCodeInput")
         {
             GUIUtility.systemCopyBuffer = joinCode;
-            status = "Join code copied to clipboard!";
         }
     }
 
     private void OnGUI()
     {
-        // display the current connection status
-        GUI.Label(new Rect(10, 10, 400, 25),
-            "Status: " + status);
-
         GUI.enabled = !isConnecting && NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening;
-
-        // create a Relay session and start the host
-        if (GUI.Button(new Rect(10, 40, 180, 40), "Start Host"))
-            StartHostWithRelay();
-
-        // indicator to enter the join code provided by the host
-        GUI.Label(new Rect(10, 95, 180, 25), "Enter Join Code:");
-
-        GUI.SetNextControlName("JoinCodeInput");
-        enteredJoinCode = GUI.TextField(new Rect(10, 120, 180, 30), enteredJoinCode); // input field
-
-        // connect to the host using the inputted join code
-        if (GUI.Button(new Rect(10, 160, 180, 40), "Join Game"))
-            JoinGameWithRelay();
-
-        GUI.enabled = true;
 
         // show the code that other players need to be able to join
         if (!string.IsNullOrEmpty(joinCode))
@@ -77,18 +119,22 @@ public class NetworkStartButtons : MonoBehaviour
 
 
     // called when the Start Host button is pressed
-    private async void StartHostWithRelay()
+    public async void StartHostWithRelay()
     {
-        if (isConnecting || transport == null)
+        if (isConnecting)
+            return;
+
+        if (transport == null)
+            return;
+
+        if (NetworkManager.Singleton == null)
             return;
 
         isConnecting = true;
-        status = "Initializing services...";
 
         try
         {
             await InitializeServices();
-            status = "Creating Relay allocation...";
 
             // allocate slots for remote players
             Allocation allocation = await RelayService.Instance.CreateAllocationAsync(maxJoiningPlayers);
@@ -102,12 +148,21 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartHost())
                 throw new Exception("Failed to start host.");
 
-            status = "Hosting game";
+            SubscribeToSceneEvents();
+
+            Debug.Log("Host successfully started!");
+
+            var sceneStatus = NetworkManager.Singleton.SceneManager.LoadScene(
+                lobbySceneName,
+                LoadSceneMode.Single
+            );
+
+            Debug.Log("Scene loading status: " + sceneStatus);
         }
         catch (Exception e)
         {
-            status = "Host failed: " + e.Message;
             Debug.LogException(e);
+            sceneLoader.HideLoadingScreen();
         }
         finally
         {
@@ -116,19 +171,16 @@ public class NetworkStartButtons : MonoBehaviour
     }
 
 
-    // called when the Join Game button is pressed
-    private async void JoinGameWithRelay()
+    // called when the player tries to join an existing lobby
+    public async void JoinGameWithRelay()
     {
         if (isConnecting || transport == null)
             return;
 
-        string code = enteredJoinCode.Trim(); // get rid of any spaces after the code
+        enteredJoinCode = roomCodeInput.text.Trim();
 
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            status = "Please enter a join code.";
+        if (string.IsNullOrWhiteSpace(enteredJoinCode))
             return;
-        }
 
         isConnecting = true;
 
@@ -137,7 +189,7 @@ public class NetworkStartButtons : MonoBehaviour
             await InitializeServices();
 
             // join the host's existing Relay allocation
-            JoinAllocation allocation = await RelayService.Instance.JoinAllocationAsync(code);
+            JoinAllocation allocation = await RelayService.Instance.JoinAllocationAsync(enteredJoinCode);
 
             // configure the client to connect through Relay
             transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, "dtls"));
@@ -145,12 +197,13 @@ public class NetworkStartButtons : MonoBehaviour
             if (!NetworkManager.Singleton.StartClient())
                 throw new Exception("Failed to start client.");
 
-            status = "Connecting to host...";
+            SubscribeToSceneEvents();
+
         }
         catch (Exception e)
         {
-            status = "Join failed: " + e.Message;
             Debug.LogException(e);
+            sceneLoader.HideLoadingScreen();
         }
         finally
         {
@@ -159,7 +212,7 @@ public class NetworkStartButtons : MonoBehaviour
     }
 
 
-    private async Task InitializeServices()
+    public async Task InitializeServices()
     {
         // initialize Unity Services once per application session
         if (UnityServices.State != ServicesInitializationState.Initialized)
