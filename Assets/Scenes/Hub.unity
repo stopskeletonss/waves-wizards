@@ -15662,7 +15662,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionTrigger
   ShowTopMostFoldoutHeaderGroup: 1
   sceneToLoad: NetworkTest
-  transitionDelay: 3
+  transitionDelay: 1
   cutsceneCamera: {fileID: 668595826}
   cameraMoveSpeed: 0.5
   cameraMoveDuration: 8
@@ -15679,7 +15679,7 @@ MonoBehaviour:
   cubeCollider: {fileID: 158655463}
   runSpeed: 8
   walkSpeed: 4
-  pause: 1.5
+  pause: 2
   runPortion: 0.6
 --- !u!65 &112755010
 BoxCollider:

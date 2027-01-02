@@ -16,6 +16,7 @@ public class SceneLoader : MonoBehaviour
 
     private Coroutine loadingAnimation;
     private Coroutine progressAnimation;
+    private Coroutine hideCoroutine;
 
 
     private void Awake()
@@ -27,6 +28,12 @@ public class SceneLoader : MonoBehaviour
 
     public void ShowLoadingScreen()
     {
+        // cancel any pending 'hide' from a previous scene
+        if (hideCoroutine != null)
+        {
+            StopCoroutine(hideCoroutine);
+            hideCoroutine = null;
+        }
         loadingScreen.SetActive(true);
 
         // reset the progress bar whenever there's a new scene change
@@ -48,7 +55,10 @@ public class SceneLoader : MonoBehaviour
 
     public void HideLoadingScreen()
     {
-        StartCoroutine(DelayedHideLoadingScreen());
+        if (hideCoroutine != null)
+            StopCoroutine(hideCoroutine);
+
+        hideCoroutine = StartCoroutine(DelayedHideLoadingScreen());
     }
 
 
@@ -56,6 +66,32 @@ public class SceneLoader : MonoBehaviour
     {
         // wait one additional second before hiding the loading screen
         yield return new WaitForSeconds(1f);
+
+        // wait until the local player has spawned in the new scene
+        NetworkObject localPlayer = null;
+
+        while (NetworkManager.Singleton == null ||
+               NetworkManager.Singleton.LocalClient == null ||
+               NetworkManager.Singleton.LocalClient.PlayerObject == null)
+        {
+            yield return null;
+        }
+
+        localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+        FirstPersonController controller = localPlayer.GetComponent<FirstPersonController>();
+
+        // wait until the controller and its first-person camera are ready
+        while (controller == null || controller.PlayerCamera == null)
+        {
+            yield return null;
+            localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+
+            if (localPlayer != null)
+                controller = localPlayer.GetComponent<FirstPersonController>();
+        }
+
+        controller.RestoreAfterCutscene();
+        yield return null;
 
         // stop both animations when loading is finished
         if (loadingAnimation != null)
@@ -69,17 +105,8 @@ public class SceneLoader : MonoBehaviour
             progressBar.value = 1f;
 
         loadingScreen.SetActive(false);
-
-        // get the local player to enable their UI
-        NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
-
-        if (localPlayer != null)
-        {
-            FirstPersonController controller = localPlayer.GetComponent<FirstPersonController>();
-
-            if (controller != null)
-                controller.EnablePlayerUI();
-        }
+        controller.EnablePlayerUI();
+        hideCoroutine = null;
     }
 
 

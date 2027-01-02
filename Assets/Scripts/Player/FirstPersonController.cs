@@ -149,6 +149,10 @@ public class FirstPersonController : NetworkBehaviour
         if (audioListener != null)
             audioListener.enabled = IsOwner;
 
+        // only display the UI belonging to the local player
+        if (playerCanvas != null)
+            playerCanvas.gameObject.SetActive(IsOwner);
+
         //Hide that cursor
         if (IsOwner)
         {
@@ -509,10 +513,18 @@ public class FirstPersonController : NetworkBehaviour
         // disable first-person camera
         if (PlayerCamera != null)
             PlayerCamera.enabled = false;
-        
+
         // disable UI
         if (playerCanvas != null)
+        {
             playerCanvas.gameObject.SetActive(false);
+            Debug.Log($"Disabling player canvas: {playerCanvas.name}");
+        }
+
+        Debug.Log(
+            $"Canvas active immediately after disabling: " +
+            $"{playerCanvas.gameObject.activeInHierarchy}"
+        );
 
         // disable audio listener
         if (audioListener != null)
