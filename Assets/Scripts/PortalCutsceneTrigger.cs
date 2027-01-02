@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Unity.Netcode;
 using System.Collections;
+using System.Collections.Generic;
 
 public class SceneTransitionTrigger : NetworkBehaviour
 {
@@ -30,7 +31,37 @@ public class SceneTransitionTrigger : NetworkBehaviour
     private float runPortion = 0.65f;
 
     private bool cutsceneStarted = false;
+    private bool sceneLoading = false;
 
+    private readonly HashSet<ulong> expectedPlayers = new HashSet<ulong>(); // players the server is waiting for
+    private readonly HashSet<ulong> completedPlayers = new HashSet<ulong>(); // players finished the cutscene
+
+
+    // -------------------------------------------------------
+    // networking
+    // -------------------------------------------------------
+
+    public override void OnNetworkSpawn()
+    {
+        if (IsServer)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (IsServer && NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+        }
+    }
+
+
+
+    // -------------------------------------------------------
+    // portal trigger
+    // -------------------------------------------------------
 
     private void OnTriggerEnter(Collider other)
     {
@@ -50,32 +81,40 @@ public class SceneTransitionTrigger : NetworkBehaviour
         // start the cutscene
         cutsceneStarted = true;
         StartCutsceneForEveryone();
-        StartCoroutine(LoadNextScene());
     }
 
 
     private void StartCutsceneForEveryone()
     {
-        var clients = new System.Collections.Generic.List<NetworkClient>(
-            NetworkManager.Singleton.ConnectedClientsList
-        );
+        // get all the currently connected clients
+        List<NetworkClient> clients = new List<NetworkClient>(NetworkManager.Singleton.ConnectedClientsList);
 
+        // give each client a position index
         clients.Sort((a, b) => a.ClientId.CompareTo(b.ClientId));
+        expectedPlayers.Clear();
+        completedPlayers.Clear();
 
-        for (int i = 0; i < clients.Count && i < 4; i++)
+        for (int i = 0; i < clients.Count; i++)
         {
+            ulong clientId = clients[i].ClientId;
+            expectedPlayers.Add(clientId);
+
             ClientRpcParams rpcParams = new ClientRpcParams
             {
                 Send = new ClientRpcSendParams
                 {
-                    TargetClientIds = new ulong[] { clients[i].ClientId }
+                    TargetClientIds = new ulong[] { clientId }
                 }
             };
-
             StartCutsceneClientRpc(i, rpcParams);
         }
     }
 
+
+
+    // -------------------------------------------------------
+    // cutscene
+    // -------------------------------------------------------
 
     [ClientRpc]
     private void StartCutsceneClientRpc(int playerIndex, ClientRpcParams rpcParams = default)
@@ -83,6 +122,7 @@ public class SceneTransitionTrigger : NetworkBehaviour
         // get the local player
         NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
         FirstPersonController controller = localPlayer.GetComponent<FirstPersonController>();
+        Rigidbody rb = localPlayer.GetComponent<Rigidbody>();
         CapsuleCollider playerCapsule = localPlayer.GetComponent<CapsuleCollider>();
 
         Physics.IgnoreCollision(playerCapsule, cubeCollider, true); // ignore collision with the cube behind the portal
@@ -99,9 +139,10 @@ public class SceneTransitionTrigger : NetworkBehaviour
         // start this player's movement for the cutscene
         StartCoroutine(PlayCharacterMovement(
             localPlayer.transform,
+            rb,
+            playerCapsule,
             startPositions[playerIndex],
-            targetPositions[playerIndex],
-            controller
+            targetPositions[playerIndex]
         ));
     }
 
@@ -125,10 +166,17 @@ public class SceneTransitionTrigger : NetworkBehaviour
     }
 
 
-    private IEnumerator PlayCharacterMovement(Transform player, Transform start, Transform target, FirstPersonController controller)
+    private IEnumerator PlayCharacterMovement(Transform player, Rigidbody rb, CapsuleCollider capsule, Transform start, Transform target)
     {
         Vector3 startPosition = start.position;
         Vector3 targetPosition = target.position;
+
+        // calculate the height offset using the player's collider
+        float bottomOffset = player.position.y - capsule.bounds.min.y;
+
+        // adjust the start and target positions based on the collider height
+        startPosition.y += bottomOffset;
+        targetPosition.y += bottomOffset;
 
         // ensure the character is facing the portal
         Vector3 direction = targetPosition - startPosition;
@@ -136,24 +184,26 @@ public class SceneTransitionTrigger : NetworkBehaviour
         if (direction.sqrMagnitude > 0.001f)
             player.rotation = Quaternion.LookRotation(direction);
 
-        // calculate the height offset using the player's collider
-        CapsuleCollider capsule = player.GetComponent<CapsuleCollider>();
-        float bottomOffset = player.position.y - capsule.bounds.min.y;
+        // save the original Rigidbody settings
+        bool originalKinematicState = rb.isKinematic;
+        bool originalGravityState = rb.useGravity;
 
-        // adjust the start and target positions based on the collider height
-        startPosition.y += bottomOffset;
-        targetPosition.y += bottomOffset;
+        // stop existing movement before starting the cutscene
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.isKinematic = true;
+        rb.useGravity = false;
 
         // position the character at its starting position
         player.position = startPosition;
 
         // run towards the portal (interpolate)
         Vector3 runEndPosition = Vector3.Lerp(startPosition, targetPosition, runPortion);
+        FirstPersonController controller = player.GetComponent<FirstPersonController>();
         controller.SetCutsceneAnim(true, true);
-        yield return MoveCharacter(player, startPosition, runEndPosition, runSpeed);
+        yield return MoveCharacter(rb, startPosition, runEndPosition, runSpeed);
 
         // stop moving and play idle animation
-        Rigidbody rb = player.GetComponent<Rigidbody>();
         controller.SetCutsceneAnim(false, false);
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
@@ -161,45 +211,105 @@ public class SceneTransitionTrigger : NetworkBehaviour
 
         // walk the rest of the way into the portal
         controller.SetCutsceneAnim(true, false);
-        yield return MoveCharacter(player, runEndPosition, targetPosition, walkSpeed);
+        yield return MoveCharacter(rb, runEndPosition, targetPosition, walkSpeed);
+
+        // restore the original Rigidbody settings
+        rb.isKinematic = originalKinematicState;
+        rb.useGravity = originalGravityState;
 
         // re-enable collision with cube behind portal
         NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
         CapsuleCollider playerCapsule = localPlayer.GetComponent<CapsuleCollider>();
         Physics.IgnoreCollision(playerCapsule, cubeCollider, false);
+
+        controller.SetCutsceneAnim(false, false); // set animation to idle
+
+        // tell the server this player has finished the cutscene
+        NotifyCutsceneCompleteServerRpc();
     }
 
 
-    private IEnumerator MoveCharacter(Transform player, Vector3 start, Vector3 dest, float speed)
+    private IEnumerator MoveCharacter(Rigidbody rb, Vector3 start, Vector3 dest, float speed)
     {
+        rb.position = start;
+
         // while the player is still not at their destination
-        while (Vector3.Distance(player.position, dest) > 0.01f)
+        while (Vector3.Distance(rb.position, dest) > 0.01f)
         {
-            player.position = Vector3.MoveTowards(player.position, dest, speed * Time.deltaTime);
-            yield return null;
+            Vector3 nextPosition = Vector3.MoveTowards(rb.position, dest, speed * Time.fixedDeltaTime);
+            rb.MovePosition(nextPosition);
+            yield return new WaitForFixedUpdate();
         }
-        player.position = dest;
+        rb.MovePosition(dest);
+        yield return new WaitForFixedUpdate();
     }
 
 
-    private IEnumerator LoadNextScene()
+    [ServerRpc(RequireOwnership = false)]
+    private void NotifyCutsceneCompleteServerRpc(ServerRpcParams rpcParams = default)
     {
-        float totalDistance = 0f;
+        ulong clientId = rpcParams.Receive.SenderClientId;
 
-        Vector3 start = startPositions[0].position;
-        Vector3 target = targetPositions[0].position;
+        // prevent duplicate completion notifications for the same player
+        if (completedPlayers.Contains(clientId))
+            return;
 
-        totalDistance = Vector3.Distance(start, target);
+        completedPlayers.Add(clientId);
 
-        float runDistance = totalDistance * runPortion;
-        float walkDistance = totalDistance * (1f - runPortion);
+        // load the next scene once everyone has finished
+        if (completedPlayers.Count >= expectedPlayers.Count)
+        {
+            StartCoroutine(LoadNextSceneAfterDelay());
+        }
+    }
 
-        float cutsceneDuration = (runDistance / runSpeed) + pause + (walkDistance / walkSpeed);
 
-        // wait for the character to enter the portal before loading the next scene
-        yield return new WaitForSeconds(cutsceneDuration + transitionDelay);
 
-        // load the next scene for everyone
+    // -------------------------------------------------------
+    // player disconnects
+    // -------------------------------------------------------
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (!cutsceneStarted || sceneLoading)
+            return;
+
+        // stop waiting for disconnected players.
+        expectedPlayers.Remove(clientId);
+        completedPlayers.Remove(clientId);
+
+        // check whether everyone remaining has finished
+        if (completedPlayers.Count >= expectedPlayers.Count)
+            StartCoroutine(LoadNextSceneAfterDelay());
+    }
+
+
+
+    // -------------------------------------------------------
+    // load next scene
+    // -------------------------------------------------------
+
+    // wait to load the next scene until after the transition delay
+    private IEnumerator LoadNextSceneAfterDelay()
+    {
+        if (sceneLoading)
+            yield break;
+
+        sceneLoading = true;
+
+        yield return new WaitForSeconds(transitionDelay);
+
+        LoadNextScene();
+    }
+
+
+    private void LoadNextScene()
+    {
+        if (sceneLoading && !IsServer)
+            return;
+
+        sceneLoading = true;
+
         NetworkManager.Singleton.SceneManager.LoadScene(
             sceneToLoad,
             LoadSceneMode.Single

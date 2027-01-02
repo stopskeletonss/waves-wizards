@@ -591,12 +591,4 @@ public class FirstPersonController : NetworkBehaviour
         networkSprinting.Value = sprinting;
         networkGrounded.Value = true;
     }
-
-    private void OnCollisionEnter(Collision collision)
-    {
-        if (IsOwner)
-        {
-            Debug.Log("Player collided with: " + collision.gameObject.name);
-        }
-    }
 }
